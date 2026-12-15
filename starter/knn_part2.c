@@ -283,7 +283,7 @@ int main(int argc, char **argv) {
                 all_idx[i]  = global_knn[i].idx;
             }
 
-            if (write_knn(out_file, n, K, all_dist, all_idx)) {
+            if (write_knn(out_file, n, K, all_idx, all_dist)) {
                 fprintf(stderr, "Error writing output file %s\n", out_file);
             }
 
