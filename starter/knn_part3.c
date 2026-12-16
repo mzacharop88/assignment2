@@ -287,7 +287,7 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* Ρίζες */
+    	/* Ρίζες */
     for (int64_t i = 0; i < m * K; i++) {
         knn_own[i].dist = sqrt(knn_own[i].dist);
     }
@@ -313,6 +313,7 @@ int main(int argc, char **argv) {
 
         for (int64_t i = 0; i < m * K; i++) {
             local_idx[i]  = knn_own[i].idx;
+	    local_dist[i] = knn_own[i].dist;
         }
 
         int *recvcounts = NULL;
