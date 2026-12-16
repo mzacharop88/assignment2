@@ -262,6 +262,13 @@ int main(int argc, char **argv) {
     MPI_Reduce(local_knn, global_knn, (int)(n * K),
                mpi_neighbor_type, mpi_merge_op, 0, MPI_COMM_WORLD);
 
+    /* Υπολογισμός ριζών */
+    if (rank == 0) {
+        for (int64_t i = 0; i < n * K; i++) {
+            global_knn[i].dist = sqrt(global_knn[i].dist);
+        }
+    }
+
     MPI_Barrier(MPI_COMM_WORLD);
     double t_end = MPI_Wtime();
 
@@ -270,8 +277,7 @@ int main(int argc, char **argv) {
                p, (long)n, (long)d, t_end - t_start);
 
         if (out_file) {
-            /* Ξεπακετάρισμα του global_knn στους δύο πίνακες που ζητάει η write_knn τετραγωνικές ρίζες */
-            double  *all_dist = malloc(sizeof(double)  * n * K);
+	    double  *all_dist = malloc(sizeof(double)  * n * K);
             int64_t *all_idx  = malloc(sizeof(int64_t) * n * K);
             if (!all_dist || !all_idx) {
                 fprintf(stderr, "Rank 0: Out of memory for output arrays!\n");
@@ -279,8 +285,8 @@ int main(int argc, char **argv) {
             }
 
             for (int64_t i = 0; i < n * K; i++) {
-                all_dist[i] = sqrt(global_knn[i].dist);
                 all_idx[i]  = global_knn[i].idx;
+		all_dist[i] = global_knn[i].dist;
             }
 
             if (write_knn(out_file, n, K, all_idx, all_dist)) {
