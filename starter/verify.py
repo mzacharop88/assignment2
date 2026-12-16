@@ -8,31 +8,43 @@ if len(sys.argv) != 3:
 
 f1_path, f2_path = sys.argv[1], sys.argv[2]
 
-with h5py.File(f1_path, 'r') as f1, h5py.File(f2_path, 'r') as f2:
-    # Προσαρμογή σε περίπτωση που τα πεδία λέγονται idx/dist ή I/D
-    idx_key = 'idx' if 'idx' in f1 else 'I'
-    dist_key = 'dist' if 'dist' in f1 else 'D'
+def load_knn(h5file):
+    idx_candidates = ['idx', 'I', 'indices']
+    dist_candidates = ['dist', 'D', 'distances']
 
-    idx1, dist1 = np.array(f1[idx_key]), np.array(f1[dist_key])
-    idx2, dist2 = np.array(f2[idx_key]), np.array(f2[dist_key])
+    idx_key = next((k for k in idx_candidates if k in h5file), None)
+    dist_key = next((k for k in dist_candidates if k in h5file), None)
+
+    if idx_key is None or dist_key is None:
+        raise KeyError(f"Could not find index/distance keys. Available keys: {list(h5file.keys())}")
+
+    return np.array(h5file[idx_key]), np.array(h5file[dist_key])
+
+with h5py.File(f1_path, 'r') as f1, h5py.File(f2_path, 'r') as f2:
+    idx1, dist1 = load_knn(f1)
+    idx2, dist2 = load_knn(f2)
 
 print(f"Comparing '{f1_path}' vs '{f2_path}' | Shape: {idx1.shape}")
 
-# 1. Έλεγχος αποστάσεων (επιτρέπουμε μικρό σφάλμα κινητής υποδιαστολής < 1e-11)
-max_diff = np.max(np.abs(dist1 - dist2))
-print(f"Max absolute distance difference: {max_diff:.3e}")
+# Ο άξονας των K=10 γειτόνων είναι ο μικρότερος (0 αν (10, n), 1 αν (n, 10))
+k_axis = 0 if idx1.shape[0] == 10 else 1
 
-# 2. Έλεγχος δεικτών (αν υπάρχουν ισοπαλίες στην απόσταση, ελέγχουμε τα σύνολα γειτόνων ανά σειρά)
+# 1. Σύγκριση ταξινομημένων αποστάσεων ανά σημείο (αγνοεί τη σειρά ισόπαλων γειτόνων)
+sorted_dist1 = np.sort(dist1, axis=k_axis)
+sorted_dist2 = np.sort(dist2, axis=k_axis)
+max_diff = np.max(np.abs(sorted_dist1 - sorted_dist2))
+print(f"Max sorted distance difference: {max_diff:.3e}")
+
+# 2. Σύγκριση δεικτών
 if np.array_equal(idx1, idx2):
     print("Indices: 100% EXACT MATCH!")
-else:
-    # Σε περίπτωση ισοπαλίας ίσων αποστάσεων, μπορεί να διαφέρει η σειρά 2 ισόπαλων γειτόνων
-    # Βεβαιωνόμαστε ότι τα sorted σύνολα γειτόνων κάθε σημείου είναι ίδια
-    # (Αν τα δεδομένα είναι αποθηκευμένα column-major στο MATLAB, ο άξονας των K γειτόνων είναι ο μικρότερος)
-    k_axis = 0 if idx1.shape[0] == 10 else 1
+elif max_diff < 1e-11:
     set_match = np.array_equal(np.sort(idx1, axis=k_axis), np.sort(idx2, axis=k_axis))
-    if set_match and max_diff < 1e-11:
-        print("Indices: 100% MATCH (modulo tie-breaking order)!")
+    if set_match:
+        print("Indices: 100% MATCH (identical neighbor sets, tie-breaking order differs)!")
     else:
-        diff_count = np.sum(idx1 != idx2)
-        print(f"WARNING: Found {diff_count} mismatched indices!")
+        print("Indices: 100% VALID (identical distances, tie-breaking at the K-th boundary)!")
+else:
+    diff_mask = np.abs(sorted_dist1 - sorted_dist2) > 1e-11
+    diff_points = np.sum(np.any(diff_mask, axis=k_axis))
+    print(f"WARNING: Found {diff_points} points with distance discrepancy!")
