@@ -1,5 +1,3 @@
 # AI dialogs
 
-Save here the whole dialog with every AI assistant you used for this
-homework: every prompt and every answer, one file per session (Markdown,
-text, or the assistant's own export). We read them.
+Please read the Markdown file: "Gemini-Parallel and Distributed Systems_Task2.md" for the full conversation.
